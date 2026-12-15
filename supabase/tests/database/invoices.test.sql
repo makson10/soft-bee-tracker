@@ -1,6 +1,6 @@
 begin;
 
-select plan(56);
+select plan(60);
 
 -- returns the hint of the error a statement raises (null when it succeeds).
 create function pg_temp.error_hint(statement text)
@@ -523,7 +523,7 @@ select lives_ok(
   'an admin can create an invoice for any project'
 );
 
--- a manager assigned to the project, but not its responsible person, may invoice it
+-- a manager assigned to the project, but not its responsible person, has no invoice access
 reset role;
 -- reset role keeps request.jwt.claims, and auth.uid() reads that claim
 select set_config('request.jwt.claims', '{}', true);
@@ -539,25 +539,77 @@ select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-00000000c003","role":"authenticated","user_role":"manager"}',
   true);
 
-create temp table assigned_invoice on commit drop as
-select public.create_invoice(
-  '00000000-0000-0000-0000-00000000d001',
-  '2001-05-01',
-  '2001-05-31'
-) as id;
-
-grant select on assigned_invoice to authenticated;
-
-select isnt(
-  (select id from assigned_invoice),
+select throws_ok(
+  $$select public.create_invoice(
+      '00000000-0000-0000-0000-00000000d001',
+      '2001-05-01',
+      '2001-05-31'
+    )$$,
+  '42501',
   null,
-  'a manager assigned to the project can create an invoice'
+  'a manager who is only assigned to the project cannot create an invoice'
 );
 
-select isnt(
-  (select id from public.invoices where id = (select id from assigned_invoice)),
+select is(
+  (select count(*)::int from public.invoices where project_id = '00000000-0000-0000-0000-00000000d001'),
+  0,
+  'a manager who is only assigned to the project cannot see its invoices'
+);
+
+select is(
+  (select count(*)::int from public.invoice_lines where invoice_id = (select id from created_invoice)),
+  0,
+  'a manager who is only assigned to the project cannot see invoice lines, which show client rates'
+);
+
+-- the role claim decides, not only projects.manager_id
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-00000000c002","role":"authenticated","user_role":"worker"}',
+  true);
+
+select throws_ok(
+  $$select public.create_invoice(
+      '00000000-0000-0000-0000-00000000d001',
+      '2001-05-01',
+      '2001-05-31'
+    )$$,
+  '42501',
   null,
-  'a manager assigned to the project can read that invoice'
+  'a responsible person who is no longer a manager cannot create an invoice'
+);
+
+-- a blocked account keeps a valid token until it expires
+reset role;
+update public.user_access set is_blocked = true
+where user_id = '00000000-0000-0000-0000-00000000c002';
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"00000000-0000-0000-0000-00000000c002","role":"authenticated","user_role":"manager"}',
+  true);
+
+select throws_like(
+  $$select public.create_invoice(
+      '00000000-0000-0000-0000-00000000d001',
+      '2001-05-01',
+      '2001-05-31'
+    )$$,
+  '%this account cannot create invoices%',
+  'a blocked responsible manager cannot create an invoice'
+);
+
+reset role;
+update public.user_access set is_blocked = false
+where user_id = '00000000-0000-0000-0000-00000000c002';
+set local role authenticated;
+
+-- the same call works once unblocked, so only the block refused it
+select lives_ok(
+  $$select public.create_invoice(
+      '00000000-0000-0000-0000-00000000d001',
+      '2001-05-01',
+      '2001-05-31'
+    )$$,
+  'the responsible manager can create it once unblocked'
 );
 
 -- ===========================

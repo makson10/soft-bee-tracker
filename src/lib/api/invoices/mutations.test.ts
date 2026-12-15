@@ -133,13 +133,13 @@ describe('createInvoice', () => {
     setupMocks({
       rpcResult: {
         data: null,
-        error: { message: 'permission denied: only admins and managers of this project may create invoices' },
+        error: { message: "permission denied: only admins and the project's responsible manager may create invoices" },
         status: 403
       }
     });
 
     await expect(createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' })).rejects.toMatchObject({
-      message: 'permission denied: only admins and managers of this project may create invoices'
+      message: "permission denied: only admins and the project's responsible manager may create invoices"
     });
   });
 
