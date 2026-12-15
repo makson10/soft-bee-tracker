@@ -28,6 +28,13 @@ import { createInvoice } from './mutations';
 const PROJECT_ID = 'proj-1';
 const INVOICE_ID = 'inv-uuid-1';
 
+const createInput = {
+  projectId: PROJECT_ID,
+  periodStart: '2026-11-01',
+  periodEnd: '2026-11-30',
+  previewVersion: 'preview-1'
+};
+
 const fakeInvoiceRow = {
   id: INVOICE_ID,
   number: 'INV-2026-0001',
@@ -41,7 +48,7 @@ const fakeInvoiceRow = {
   issuer_name: 'Mila Manager',
   issuer_email: 'mila@softbee.dev',
   currency: 'USD',
-  total: 150.0,
+  total_cents: 15000,
   created_at: '2026-11-18T14:00:00Z',
   invoice_lines: [
     {
@@ -51,8 +58,8 @@ const fakeInvoiceRow = {
       developer_name: 'Alex Dev',
       minutes: 90,
       hours: '1.5000',
-      billing_rate: '100.00',
-      amount: '150.00'
+      billing_rate_cents: 10000,
+      amount_cents: 15000
     }
   ]
 };
@@ -78,25 +85,27 @@ describe('createInvoice', () => {
   it('calls rpc with the correct arguments', async () => {
     setupMocks();
 
-    await createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' });
+    await createInvoice(createInput);
 
     expect(rpcMock).toHaveBeenCalledWith('create_invoice', {
       target_project_id: PROJECT_ID,
       period_start: '2026-11-01',
-      period_end: '2026-11-30'
+      period_end: '2026-11-30',
+      preview_version: 'preview-1'
     });
   });
 
   it('fetches and returns the full invoice after creation', async () => {
     setupMocks();
 
-    const invoice = await createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' });
+    const invoice = await createInvoice(createInput);
 
     expect(invoice.id).toBe(INVOICE_ID);
     expect(invoice.number).toBe('INV-2026-0001');
-    expect(invoice.total).toBe(150);
+    expect(invoice.totalCents).toBe(15000);
     expect(invoice.lines).toHaveLength(1);
-    expect(invoice.lines[0].amount).toBe(150);
+    expect(invoice.lines[0].amountCents).toBe(15000);
+    expect(invoice.lines[0].billingRateCents).toBe(10000);
     expect(invoice.lines[0].hours).toBe(1.5);
   });
 
@@ -109,7 +118,7 @@ describe('createInvoice', () => {
       }
     });
 
-    await expect(createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' })).rejects.toMatchObject({
+    await expect(createInvoice(createInput)).rejects.toMatchObject({
       message: 'no approved time entries to invoice for this period',
       statusCode: 400
     });
@@ -124,7 +133,7 @@ describe('createInvoice', () => {
       }
     });
 
-    await expect(createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' })).rejects.toMatchObject({
+    await expect(createInvoice(createInput)).rejects.toMatchObject({
       message: 'a client billing rate is missing for: Alex Dev'
     });
   });
@@ -138,7 +147,7 @@ describe('createInvoice', () => {
       }
     });
 
-    await expect(createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' })).rejects.toMatchObject({
+    await expect(createInvoice(createInput)).rejects.toMatchObject({
       message: "permission denied: only admins and the project's responsible manager may create invoices"
     });
   });
@@ -146,7 +155,7 @@ describe('createInvoice', () => {
   it('throws ApiError when rpc returns null invoice id', async () => {
     setupMocks({ rpcResult: { data: null, error: null, status: 200 } });
 
-    await expect(createInvoice({ projectId: PROJECT_ID, periodStart: '2026-11-01', periodEnd: '2026-11-30' })).rejects.toMatchObject({
+    await expect(createInvoice(createInput)).rejects.toMatchObject({
       message: 'Invoice creation returned no ID.',
       statusCode: 500
     });

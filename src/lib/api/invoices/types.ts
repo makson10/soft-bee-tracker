@@ -12,8 +12,8 @@ export interface InvoiceLine {
   developerName: string;
   minutes: number;
   hours: number;
-  billingRate: number;
-  amount: number;
+  billingRateCents: number;
+  amountCents: number;
 }
 
 export interface Invoice {
@@ -29,7 +29,7 @@ export interface Invoice {
   issuerName: string;
   issuerEmail: string;
   currency: string;
-  total: number;
+  totalCents: number;
   createdAt: string;
   lines: InvoiceLine[];
 }
@@ -41,6 +41,8 @@ export interface CreateInvoiceInput {
   projectId: string;
   periodStart: string;
   periodEnd: string;
+  /** `version` of the preview the user reviewed; creation fails when it is out of date. */
+  previewVersion: string;
 }
 
 // Keep the generated row types available for mappers and tests.

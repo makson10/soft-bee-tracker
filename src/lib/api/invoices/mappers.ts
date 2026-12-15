@@ -11,9 +11,9 @@ function toNumber(value: number | null): number {
 }
 
 export const INVOICE_COLUMNS =
-  'id, number, issue_date, project_id, project_name, client_name, period_start, period_end, issuer_id, issuer_name, issuer_email, currency, total, created_at';
+  'id, number, issue_date, project_id, project_name, client_name, period_start, period_end, issuer_id, issuer_name, issuer_email, currency, total_cents, created_at';
 
-export const INVOICE_LINE_COLUMNS = 'id, invoice_id, user_id, developer_name, minutes, hours, billing_rate, amount';
+export const INVOICE_LINE_COLUMNS = 'id, invoice_id, user_id, developer_name, minutes, hours, billing_rate_cents, amount_cents';
 
 /** Columns used when fetching a full invoice with its lines embedded. */
 export const INVOICE_WITH_LINES_COLUMNS = `${INVOICE_COLUMNS}, invoice_lines(${INVOICE_LINE_COLUMNS})`;
@@ -26,8 +26,8 @@ export function mapInvoiceLineRow(row: InvoiceLineRow): InvoiceLine {
     developerName: row.developer_name,
     minutes: row.minutes,
     hours: toNumber(row.hours),
-    billingRate: toNumber(row.billing_rate),
-    amount: toNumber(row.amount)
+    billingRateCents: row.billing_rate_cents,
+    amountCents: row.amount_cents
   };
 }
 
@@ -45,7 +45,7 @@ export function mapInvoiceRow(row: InvoiceRow): InvoiceSummary {
     issuerName: row.issuer_name,
     issuerEmail: row.issuer_email,
     currency: row.currency,
-    total: toNumber(row.total),
+    totalCents: row.total_cents,
     createdAt: row.created_at
   };
 }

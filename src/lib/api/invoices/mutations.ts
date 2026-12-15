@@ -25,7 +25,8 @@ export async function createInvoice(input: CreateInvoiceInput): Promise<Invoice>
   } = await supabase.rpc('create_invoice', {
     target_project_id: input.projectId,
     period_start: input.periodStart,
-    period_end: input.periodEnd
+    period_end: input.periodEnd,
+    preview_version: input.previewVersion
   });
 
   if (error) {
