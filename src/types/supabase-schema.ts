@@ -160,11 +160,17 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "project_rates_member_fkey"
-      columns: ["project_id","user_id"]
-isOneToOne: true
-      referencedRelation: "project_members"
-      referencedColumns: ["project_id","user_id"]
+      foreignKeyName: "project_rates_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_rates_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
     }
                   ]
                 },"projects": {

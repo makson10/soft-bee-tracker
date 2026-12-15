@@ -1,6 +1,6 @@
 begin;
 
-select plan(50);
+select plan(51);
 
 -- returns the hint of the error a statement raises (null when it succeeds).
 create function pg_temp.error_hint(statement text)
@@ -361,17 +361,39 @@ select is(
 insert into public.project_members (project_id, user_id)
 values ('00000000-0000-0000-0000-00000000fb02', '00000000-0000-0000-0000-000000000a03');
 
+-- client rates are set directly in the database
+reset role;
+update public.project_rates set rate = 62.50
+where project_id = '00000000-0000-0000-0000-00000000fb02'
+  and user_id = '00000000-0000-0000-0000-000000000a03';
+set local role authenticated;
+
 delete from public.project_members
 where project_id = '00000000-0000-0000-0000-00000000fb02'
   and user_id = '00000000-0000-0000-0000-000000000a03';
 
 select is(
-  (select count(*)::int from public.project_rates
+  (select rate from public.project_rates
    where project_id = '00000000-0000-0000-0000-00000000fb02'
      and user_id = '00000000-0000-0000-0000-000000000a03'),
-  0,
-  'removing a member also removes their rate'
+  62.50,
+  'removing a member keeps their client rate, so their hours can still be invoiced'
 );
+
+insert into public.project_members (project_id, user_id)
+values ('00000000-0000-0000-0000-00000000fb02', '00000000-0000-0000-0000-000000000a03');
+
+select is(
+  (select rate from public.project_rates
+   where project_id = '00000000-0000-0000-0000-00000000fb02'
+     and user_id = '00000000-0000-0000-0000-000000000a03'),
+  62.50,
+  'adding the person back uses the rate they had'
+);
+
+delete from public.project_members
+where project_id = '00000000-0000-0000-0000-00000000fb02'
+  and user_id = '00000000-0000-0000-0000-000000000a03';
 
 -- handovers: an admin, then the responsible manager they chose
 select lives_ok(
